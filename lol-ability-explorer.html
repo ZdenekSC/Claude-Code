@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rift Ability Explorer</title>
+<style>
+  /* ---- Hextech dark theme: navy ground, gold + teal accents ---- */
+  :root{
+    --bg:#070e1b; --bg2:#0a1628; --panel:#0e1d33; --panel2:#132742;
+    --line:#1d3a5c; --line2:#27496f;
+    --fg:#e7ecf3; --muted:#8aa0bd; --dim:#60779a;
+    --gold:#c8aa6e; --gold-dim:#8a7444; --teal:#0ac8b9; --blue:#2b6fd6;
+    --hardcc:#e06767; --softcc:#e0a24a; --dash:#4aa9e0; --shield:#c8aa6e; --heal:#5fd48a; --dmg:#9aa7bb;
+    color-scheme:dark;
+    --maxw:1240px;
+    --fsans:"Inter",system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    --fhead:"Marcellus SC","Trajan Pro",var(--fsans);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 70% -10%, rgba(11,40,70,.55), transparent 60%),
+      radial-gradient(900px 500px at 0% 0%, rgba(200,170,110,.08), transparent 55%),
+      var(--bg);
+    color:var(--fg); font-family:var(--fsans); font-size:15px; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--teal)}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 20px}
+
+  /* header */
+  header.top{
+    position:sticky;top:0;z-index:40;
+    background:linear-gradient(180deg,rgba(7,14,27,.96),rgba(7,14,27,.86));
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .top .wrap{display:flex;align-items:center;gap:18px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand .mark{
+    width:34px;height:34px;flex:0 0 auto;border-radius:7px;
+    background:linear-gradient(135deg,var(--gold),#6f5a30);
+    display:grid;place-items:center;color:#1a1205;font-weight:800;font-family:var(--fhead);
+    box-shadow:0 0 0 1px rgba(200,170,110,.35),0 6px 18px rgba(0,0,0,.4);
+  }
+  .brand h1{font-family:var(--fhead);font-weight:400;letter-spacing:.06em;font-size:19px;margin:0;line-height:1.1}
+  .brand .sub{font-size:11px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
+  .top .search{flex:1 1 220px;min-width:160px;position:relative}
+  .top .search input{
+    width:100%;padding:10px 12px 10px 34px;border-radius:9px;border:1px solid var(--line2);
+    background:var(--panel);color:var(--fg);font-size:14px;outline:none;
+  }
+  .top .search input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(200,170,110,.18)}
+  .top .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.6}
+  .verpill{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:5px 9px;border-radius:999px;white-space:nowrap}
+
+  /* filters */
+  .filters{border-bottom:1px solid var(--line);background:rgba(10,22,40,.5)}
+  .filters .wrap{padding-top:12px;padding-bottom:12px;display:flex;flex-direction:column;gap:10px}
+  .frow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .flabel{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-right:2px;flex:0 0 auto;min-width:64px}
+  .chip{
+    cursor:pointer;user-select:none;border:1px solid var(--line2);background:var(--panel);
+    color:var(--muted);padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:600;
+    display:inline-flex;align-items:center;gap:6px;transition:.12s;white-space:nowrap;
+  }
+  .chip:hover{border-color:var(--gold-dim);color:var(--fg)}
+  .chip[aria-pressed="true"]{background:var(--gold);color:#1a1205;border-color:var(--gold)}
+  .chip .dot{width:8px;height:8px;border-radius:999px;background:currentColor;opacity:.9}
+  .chip.tag[aria-pressed="true"]{color:#07101f}
+  .chip.loading{opacity:.5;pointer-events:none}
+  .count{margin-left:auto;font-size:12px;color:var(--muted)}
+  .idxbar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;flex:1 1 120px;max-width:200px}
+  .idxbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--gold));transition:width .2s}
+
+  /* grid */
+  main{padding:20px 0 60px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+  .champ{
+    cursor:pointer;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel);
+    position:relative;transition:.14s;text-align:center;padding-bottom:9px;
+  }
+  .champ:hover{border-color:var(--gold);transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.45)}
+  .champ .imgwrap{position:relative;aspect-ratio:1/1;overflow:hidden;background:var(--bg2)}
+  .champ img{width:100%;height:100%;object-fit:cover;display:block}
+  .champ .name{font-size:12.5px;font-weight:600;margin-top:7px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .champ .cctag{position:absolute;top:6px;right:6px;display:flex;gap:3px}
+  .champ .cctag span{width:8px;height:8px;border-radius:999px;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+  .empty{color:var(--muted);text-align:center;padding:60px 0}
+
+  /* detail modal */
+  .overlay{position:fixed;inset:0;z-index:60;background:rgba(3,7,15,.78);backdrop-filter:blur(4px);display:none}
+  .overlay.on{display:block}
+  .modal{
+    position:fixed;inset:0;z-index:61;display:none;align-items:center;justify-content:center;padding:18px;
+  }
+  .modal.on{display:flex}
+  .sheet{
+    width:min(1000px,100%);max-height:calc(100vh - 36px);overflow:auto;border-radius:16px;
+    border:1px solid var(--line2);background:var(--bg2);box-shadow:0 30px 80px rgba(0,0,0,.6);
+  }
+  .hero{position:relative;min-height:190px;border-bottom:1px solid var(--line);overflow:hidden}
+  .hero .splash{position:absolute;inset:0;background-size:cover;background-position:center 22%;filter:saturate(1.05)}
+  .hero .scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,14,27,.92) 0%,rgba(7,14,27,.55) 45%,rgba(7,14,27,.2) 100%),linear-gradient(0deg,rgba(7,14,27,.95),transparent 55%)}
+  .hero .meta{position:relative;padding:22px;display:flex;align-items:flex-end;min-height:190px}
+  .hero .meta .txt h2{font-family:var(--fhead);font-weight:400;letter-spacing:.04em;font-size:30px;margin:0}
+  .hero .meta .txt .title{color:var(--gold);font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin-top:2px}
+  .hero .meta .txt .classes{margin-top:9px;display:flex;gap:6px;flex-wrap:wrap}
+  .hero .meta .txt .classes span{font-size:11px;border:1px solid var(--line2);color:var(--muted);padding:3px 8px;border-radius:999px;background:rgba(10,22,40,.6)}
+  .close{position:absolute;top:12px;right:12px;z-index:5;width:34px;height:34px;border-radius:9px;border:1px solid var(--line2);background:rgba(7,14,27,.7);color:var(--fg);cursor:pointer;font-size:18px;line-height:1}
+  .close:hover{border-color:var(--gold);color:var(--gold)}
+
+  .body{display:grid;grid-template-columns:1.35fr 1fr;gap:0}
+  @media(max-width:760px){.body{grid-template-columns:1fr}}
+  .abil{padding:18px;border-right:1px solid var(--line)}
+  @media(max-width:760px){.abil{border-right:0;border-bottom:1px solid var(--line)}}
+  .slots{display:flex;gap:8px;margin-bottom:14px}
+  .slot{
+    flex:1;cursor:pointer;border:1px solid var(--line2);background:var(--panel);border-radius:11px;
+    padding:8px 6px 7px;display:flex;flex-direction:column;align-items:center;gap:5px;transition:.12s;position:relative;
+  }
+  .slot:hover{border-color:var(--gold-dim)}
+  .slot[aria-pressed="true"]{border-color:var(--gold);background:var(--panel2);box-shadow:0 0 0 1px var(--gold) inset}
+  .slot .key{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--gold)}
+  .slot img{width:42px;height:42px;border-radius:8px;display:block;background:var(--bg)}
+  .slot .nm{display:none}
+
+  .video{position:relative;aspect-ratio:16/9;background:#05090f;border:1px solid var(--line2);border-radius:12px;overflow:hidden;display:grid;place-items:center}
+  .video video{width:100%;height:100%;object-fit:cover;display:block}
+  .video .fallback{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);text-align:center;padding:20px}
+  .video .fallback img{width:64px;height:64px;border-radius:10px;opacity:.9}
+  .video.failed .fallback{display:flex}
+  .video .spin{position:absolute;width:30px;height:30px;border:3px solid var(--line2);border-top-color:var(--gold);border-radius:999px;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .video.ready .spin,.video.failed .spin{display:none}
+
+  .ainfo{margin-top:14px}
+  .ainfo .anm{font-family:var(--fhead);font-weight:400;letter-spacing:.03em;font-size:19px;color:var(--fg);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .ainfo .anm .kb{font-size:11px;font-weight:700;color:var(--gold);border:1px solid var(--gold-dim);border-radius:6px;padding:1px 7px;letter-spacing:.06em}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}
+  .tagpill{font-size:11px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:999px;color:#07101f}
+  .adesc{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:6px;white-space:pre-wrap}
+  .arow{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12.5px}
+  .arow div span{display:block;color:var(--dim);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+  .arow div b{font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+
+  .stats{padding:18px}
+  .stats h3{font-family:var(--fhead);font-weight:400;letter-spacing:.08em;font-size:13px;text-transform:uppercase;color:var(--gold);margin:0 0 12px}
+  .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .stat{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--panel)}
+  .stat .k{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:6px}
+  .stat .v{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;margin-top:2px}
+  .stat .pl{font-size:11px;color:var(--teal);font-weight:600}
+  .hint{margin-top:14px;font-size:11.5px;color:var(--dim);line-height:1.55;border-top:1px solid var(--line);padding-top:12px}
+
+  /* loading / error screens */
+  .screen{min-height:50vh;display:grid;place-items:center;text-align:center;color:var(--muted);padding:40px 20px}
+  .screen .spin{width:34px;height:34px;border:3px solid var(--line2);border-top-color:var(--gold);border-radius:999px;animation:sp 1s linear infinite;margin:0 auto 16px}
+  .screen code{background:var(--panel);border:1px solid var(--line);padding:2px 6px;border-radius:6px;color:var(--teal)}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:11.5px;padding:18px 0}
+  footer .wrap{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Marcellus+SC&display=swap">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="mark">R</div>
+      <div>
+        <h1>Rift Ability Explorer</h1>
+        <div class="sub">Every champion · P Q W E R</div>
+      </div>
+    </div>
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="search" type="search" placeholder="Search champions…" autocomplete="off">
+    </div>
+    <div class="verpill" id="verpill">loading…</div>
+  </div>
+</header>
+
+<section class="filters">
+  <div class="wrap">
+    <div class="frow" id="classrow">
+      <span class="flabel">Class</span>
+    </div>
+    <div class="frow" id="tagrow">
+      <span class="flabel">Ability</span>
+    </div>
+    <div class="frow">
+      <span class="flabel" style="min-width:64px">Index</span>
+      <div class="idxbar"><i id="idxfill"></i></div>
+      <span id="idxtext" style="font-size:11.5px;color:var(--muted)">starting…</span>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+</section>
+
+<main>
+  <div class="wrap">
+    <div id="stage">
+      <div class="screen">
+        <div class="spin"></div>
+        Contacting Riot Data Dragon…
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer><div class="wrap">
+  <span>Data &amp; images: Riot <b>Data Dragon</b> · ability videos: Riot champion-abilities CDN. Unofficial fan project, not endorsed by Riot Games.</span>
+  <span id="src"></span>
+</div></footer>
+
+<div class="overlay" id="overlay"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script>
+"use strict";
+/* ============================================================
+   SOURCES  (all fetched live by the browser — no API key)
+   - Data Dragon JSON + images: ddragon.leagueoflegends.com
+   - Ability preview videos: Riot CloudFront "champion-abilities"
+       pattern:  {CDN}/{key4}/ability_{key4}_{SLOT}1.webm   (SLOT = P Q W E R)
+       key4 = champion numeric key, zero-padded to 4 digits (Ahri 103 -> 0103)
+     If Riot ever changes this path, edit VIDEO_CDN / videoUrl() below —
+     the rest of the app keeps working without videos.
+   ============================================================ */
+const DD   = "https://ddragon.leagueoflegends.com";
+const VIDEO_CDN = "https://d28xe8vt774jo5.cloudfront.net/champion-abilities";
+const LANG = "en_US";
+
+const SLOTS = ["P","Q","W","E","R"];
+const SLOT_NAME = {P:"Passive",Q:"Q",W:"W",E:"E",R:"R"};
+
+/* ---- ability tag classifier (derived — Riot has no official CC field) ---- */
+const TAG_DEFS = [
+  {id:"hardcc", label:"Hard CC", color:"var(--hardcc)",
+   words:["stun","root","snare","immobiliz","knock up","knockup","knock-up","knock back","knockback","knock aside","knock away","airborne","suppress","taunt","charm","fear","flee ","terrify","sleep","drowsy","stasis","entangl","pull ","pulls","yank","polymorph","petrif","hook"]},
+  {id:"softcc", label:"Soft CC", color:"var(--softcc)",
+   words:["slow","cripple","ground","grounded","silence","blind","nearsight","disarm","pacif","berserk"]},
+  {id:"dash", label:"Dash / Mobility", color:"var(--dash)",
+   words:["dash","dashes","blink","leap","lunge","vault","teleport","to a location","to a target location","to the target","charges","charge toward","jump","jumps","hop ","flip ","evade","untargetable while"]},
+  {id:"shield", label:"Shield", color:"var(--shield)",
+   words:["shield","shields","absorb"]},
+  {id:"heal", label:"Heal / Sustain", color:"var(--heal)",
+   words:["heal","heals","restore health","restoring health","regenerate health","regenerating health"]},
+];
+const TAG_COLOR = Object.fromEntries(TAG_DEFS.map(t=>[t.id,t.color]));
+const TAG_LABEL = Object.fromEntries(TAG_DEFS.map(t=>[t.id,t.label]));
+
+function stripHtml(s){ return (s||"").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g," ").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim(); }
+
+function tagsForText(text){
+  const t = " "+text.toLowerCase()+" ";
+  const out = new Set();
+  for(const def of TAG_DEFS){ if(def.words.some(w=>t.includes(w))) out.add(def.id); }
+  return out;
+}
+function tagsForAbility(a){
+  return tagsForText(stripHtml((a.description||"")+" "+(a.tooltip||"")+" "+(a.name||"")));
+}
+
+/* ---- state ---- */
+let VERSION = null;
+let CHAMPS = [];                 // list: {id,key,name,title,tags,img}
+const DETAIL = new Map();        // id -> full detail (spells,passive,stats,...)
+const CHAMP_TAGS = new Map();    // id -> Set of ability-tag ids (for filtering)
+const UI = { q:"", classes:new Set(), tags:new Set() };
+
+/* ---- fetch helpers ---- */
+async function getJSON(url){
+  const r = await fetch(url, {mode:"cors"});
+  if(!r.ok) throw new Error("HTTP "+r.status+" for "+url);
+  return r.json();
+}
+const champIcon = c => `${DD}/cdn/${VERSION}/img/champion/${c.img}`;
+const splashUrl = id => `${DD}/cdn/img/champion/splash/${id}_0.jpg`;
+const spellIcon = f => `${DD}/cdn/${VERSION}/img/spell/${f}`;
+const passiveIcon = f => `${DD}/cdn/${VERSION}/img/passive/${f}`;
+const key4 = key => String(key).padStart(4,"0");
+const videoUrl = (key,slot,ext) => `${VIDEO_CDN}/${key4(key)}/ability_${key4(key)}_${slot}1.${ext}`;
+
+/* ---- boot ---- */
+(async function init(){
+  try{
+    const versions = await getJSON(`${DD}/api/versions.json`);
+    VERSION = versions[0];
+    document.getElementById("verpill").textContent = "patch " + VERSION;
+    document.getElementById("src").textContent = "Data Dragon " + VERSION;
+
+    const champJson = await getJSON(`${DD}/cdn/${VERSION}/data/${LANG}/champion.json`);
+    CHAMPS = Object.values(champJson.data).map(c=>({
+      id:c.id, key:c.key, name:c.name, title:c.title,
+      tags:c.tags||[], img:c.image.full, blurb:c.blurb
+    })).sort((a,b)=>a.name.localeCompare(b.name));
+
+    buildFilters();
+    render();
+    indexAbilities();   // background: fetch each champ's spells to power Ability filters
+  }catch(err){
+    document.getElementById("stage").innerHTML =
+      `<div class="screen"><div style="font-size:30px;margin-bottom:10px">⚠</div>
+       <div><b>Couldn't reach Riot Data Dragon.</b></div>
+       <div style="margin-top:8px;max-width:520px">This file must be opened in a normal browser (not inside a sandbox).
+       If you're online and still see this, your network may block <code>ddragon.leagueoflegends.com</code>.</div>
+       <div style="margin-top:10px;color:var(--dim)">${String(err.message||err)}</div></div>`;
+    document.getElementById("verpill").textContent = "offline";
+  }
+})();
+
+/* ---- filters UI ---- */
+const CLASSES = ["Fighter","Tank","Mage","Assassin","Marksman","Support"];
+function buildFilters(){
+  const cr = document.getElementById("classrow");
+  CLASSES.forEach(cl=>{
+    const b = document.createElement("button");
+    b.className="chip"; b.type="button"; b.setAttribute("aria-pressed","false"); b.textContent=cl;
+    b.onclick=()=>{ toggle(UI.classes,cl); b.setAttribute("aria-pressed",UI.classes.has(cl)); render(); };
+    cr.appendChild(b);
+  });
+  const tr = document.getElementById("tagrow");
+  TAG_DEFS.forEach(def=>{
+    const b=document.createElement("button");
+    b.className="chip tag loading"; b.type="button"; b.setAttribute("aria-pressed","false"); b.dataset.tag=def.id;
+    b.innerHTML=`<span class="dot" style="background:${def.color}"></span>${def.label}`;
+    b.onclick=()=>{ if(b.classList.contains("loading"))return; toggle(UI.tags,def.id); b.setAttribute("aria-pressed",UI.tags.has(def.id));
+      b.style.background = UI.tags.has(def.id)?def.color:""; render(); };
+    tr.appendChild(b);
+  });
+  document.getElementById("search").addEventListener("input",e=>{ UI.q=e.target.value.trim().toLowerCase(); render(); });
+}
+function toggle(set,v){ set.has(v)?set.delete(v):set.add(v); }
+
+/* ---- grid render ---- */
+function passes(c){
+  if(UI.q && !(c.name.toLowerCase().includes(UI.q) || (c.title||"").toLowerCase().includes(UI.q))) return false;
+  if(UI.classes.size && !c.tags.some(t=>UI.classes.has(t))) return false;
+  if(UI.tags.size){
+    const ct = CHAMP_TAGS.get(c.id);
+    if(!ct) return false;                                   // not indexed yet
+    let ok=false; for(const t of UI.tags){ if(ct.has(t)){ok=true;break;} }   // OR across selected ability tags
+    if(!ok) return false;
+  }
+  return true;
+}
+function render(){
+  const list = CHAMPS.filter(passes);
+  document.getElementById("count").textContent = list.length + " / " + CHAMPS.length + " champions";
+  const stage = document.getElementById("stage");
+  if(!list.length){ stage.innerHTML = `<div class="empty">No champions match these filters.</div>`; return; }
+  const grid = document.createElement("div"); grid.className="grid";
+  for(const c of list){
+    const el=document.createElement("div"); el.className="champ"; el.title=c.name+" — "+c.title;
+    const ct = CHAMP_TAGS.get(c.id);
+    const dots = ct ? [...ct].slice(0,4).map(t=>`<span style="background:${TAG_COLOR[t]}"></span>`).join("") : "";
+    el.innerHTML = `<div class="imgwrap"><img loading="lazy" src="${champIcon(c)}" alt="${c.name}"></div>
+                    <div class="cctag">${dots}</div><div class="name">${c.name}</div>`;
+    el.onclick=()=>openChamp(c);
+    grid.appendChild(el);
+  }
+  stage.innerHTML=""; stage.appendChild(grid);
+}
+
+/* ---- background indexing of abilities (for Ability filters + grid dots) ---- */
+async function indexAbilities(){
+  const fill=document.getElementById("idxfill"), txt=document.getElementById("idxtext");
+  let done=0; const total=CHAMPS.length; const CONC=12; let i=0;
+  async function worker(){
+    while(i<CHAMPS.length){
+      const c=CHAMPS[i++];
+      try{ const d=await loadDetail(c.id);
+        const set=new Set();
+        tagsForAbility(d.passive||{}).forEach(x=>set.add(x));
+        (d.spells||[]).forEach(s=>tagsForAbility(s).forEach(x=>set.add(x)));
+        CHAMP_TAGS.set(c.id,set);
+      }catch(e){ CHAMP_TAGS.set(c.id,new Set()); }
+      done++;
+      if(done%6===0 || done===total){ fill.style.width=(done/total*100)+"%"; txt.textContent="indexing abilities "+done+"/"+total; }
+    }
+  }
+  await Promise.all(Array.from({length:CONC},worker));
+  fill.style.width="100%"; txt.textContent="ability filters ready ✓";
+  document.querySelectorAll(".chip.tag.loading").forEach(b=>b.classList.remove("loading"));
+  render(); // refresh dots
+}
+async function loadDetail(id){
+  if(DETAIL.has(id)) return DETAIL.get(id);
+  const j = await getJSON(`${DD}/cdn/${VERSION}/data/${LANG}/champion/${id}.json`);
+  const d = j.data[id]; DETAIL.set(id,d); return d;
+}
+
+/* ---- detail modal ---- */
+let CURRENT=null, CURRENT_SLOT="Q";
+async function openChamp(c){
+  const sheet=document.getElementById("sheet");
+  document.getElementById("overlay").classList.add("on");
+  document.getElementById("modal").classList.add("on");
+  document.body.style.overflow="hidden";
+  sheet.innerHTML = `<div class="screen" style="min-height:300px"><div class="spin"></div>Loading ${c.name}…</div>`;
+  let d;
+  try{ d=await loadDetail(c.id); }
+  catch(e){ sheet.innerHTML=`<div class="screen">Couldn't load ${c.name}.<br><br><button class="chip" onclick="closeModal()">Close</button></div>`; return; }
+  CURRENT={c,d}; CURRENT_SLOT="Q";
+  const classes=(c.tags||[]).map(t=>`<span>${t}</span>`).join("");
+  sheet.innerHTML = `
+    <button class="close" onclick="closeModal()" aria-label="Close">×</button>
+    <div class="hero">
+      <div class="splash" style="background-image:url('${splashUrl(c.id)}')"></div>
+      <div class="scrim"></div>
+      <div class="meta"><div class="txt">
+        <h2>${c.name}</h2><div class="title">${c.title||""}</div>
+        <div class="classes">${classes}</div>
+      </div></div>
+    </div>
+    <div class="body">
+      <div class="abil">
+        <div class="slots" id="slots"></div>
+        <div class="video" id="video"></div>
+        <div class="ainfo" id="ainfo"></div>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>`;
+  buildSlots(); renderStats(); selectSlot("Q");
+}
+function ability(slot){
+  const d=CURRENT.d;
+  if(slot==="P") return d.passive;
+  return d.spells[{Q:0,W:1,E:2,R:3}[slot]];
+}
+function buildSlots(){
+  const box=document.getElementById("slots"); box.innerHTML="";
+  SLOTS.forEach(slot=>{
+    const a=ability(slot);
+    const icon = slot==="P" ? passiveIcon(a.image.full) : spellIcon(a.image.full);
+    const b=document.createElement("button");
+    b.className="slot"; b.type="button"; b.dataset.slot=slot; b.setAttribute("aria-pressed","false");
+    b.innerHTML=`<span class="key">${SLOT_NAME[slot]}</span><img src="${icon}" alt="${a.name}">`;
+    b.onclick=()=>selectSlot(slot);
+    box.appendChild(b);
+  });
+}
+function selectSlot(slot){
+  CURRENT_SLOT=slot;
+  document.querySelectorAll(".slot").forEach(s=>s.setAttribute("aria-pressed", s.dataset.slot===slot));
+  const a=ability(slot), c=CURRENT.c;
+  // video
+  const vbox=document.getElementById("video");
+  vbox.className="video"; vbox.innerHTML=`<div class="spin"></div>
+    <div class="fallback">
+      <img src="${slot==="P"?passiveIcon(a.image.full):spellIcon(a.image.full)}" alt="">
+      <div>Preview video unavailable for this ability.<br><span style="font-size:11px;color:var(--dim)">Stats &amp; description below are still live.</span></div>
+    </div>`;
+  const v=document.createElement("video");
+  v.autoplay=true; v.loop=true; v.muted=true; v.playsInline=true; v.preload="auto";
+  v.innerHTML=`<source src="${videoUrl(c.key,slot,'webm')}" type="video/webm">
+               <source src="${videoUrl(c.key,slot,'mp4')}" type="video/mp4">`;
+  let settled=false;
+  const fail=()=>{ if(settled)return; settled=true; vbox.classList.add("failed"); };
+  const ok=()=>{ if(settled)return; settled=true; vbox.classList.add("ready"); v.play&&v.play().catch(()=>{}); };
+  v.addEventListener("loadeddata",ok);
+  v.addEventListener("error",fail,true);
+  // <video> with only failing <source>s fires error on the last source; also guard with a timeout
+  setTimeout(()=>{ if(!settled && v.readyState<2) fail(); },6000);
+  vbox.insertBefore(v,vbox.firstChild);
+
+  // info
+  const tags=tagsForAbility(a);
+  const tagHtml=[...tags].map(t=>`<span class="tagpill" style="background:${TAG_COLOR[t]}">${TAG_LABEL[t]}</span>`).join("") || `<span class="tagpill" style="background:var(--dmg)">Damage / Utility</span>`;
+  const info=document.getElementById("ainfo");
+  const meta=[];
+  if(slot!=="P"){
+    if(a.cooldownBurn && a.cooldownBurn!=="0") meta.push(`<div><span>Cooldown</span><b>${a.cooldownBurn}s</b></div>`);
+    if(a.costBurn && a.costBurn!=="0" && a.costBurn!=="No Cost") meta.push(`<div><span>${a.costType||"Cost"}</span><b>${a.costBurn}</b></div>`);
+    if(a.rangeBurn && a.rangeBurn!=="0" && a.rangeBurn!=="self") meta.push(`<div><span>Range</span><b>${a.rangeBurn}</b></div>`);
+  }
+  info.innerHTML = `
+    <div class="anm"><span class="kb">${SLOT_NAME[slot]}</span>${a.name}</div>
+    <div class="tags">${tagHtml}</div>
+    <div class="adesc">${stripHtml(a.description)}</div>
+    ${meta.length?`<div class="arow">${meta.join("")}</div>`:""}`;
+}
+function renderStats(){
+  const s=CURRENT.d.stats, box=document.getElementById("stats");
+  const r=n=>Math.round(n*100)/100;
+  const rows=[
+    ["Health",r(s.hp),s.hpperlevel],
+    ["Mana",s.mp?r(s.mp):"—",s.mpperlevel],
+    ["Attack Damage",r(s.attackdamage),s.attackdamageperlevel],
+    ["Attack Speed",r(s.attackspeed),s.attackspeedperlevel? s.attackspeedperlevel+"%":null],
+    ["Armor",r(s.armor),s.armorperlevel],
+    ["Magic Resist",r(s.spellblock),s.spellblockperlevel],
+    ["Move Speed",r(s.movespeed),null],
+    ["Attack Range",r(s.attackrange),null],
+    ["HP Regen",r(s.hpregen),s.hpregenperlevel],
+    ["Mana Regen",s.mpregen?r(s.mpregen):"—",s.mpregenperlevel],
+  ];
+  box.innerHTML = `<h3>Base Stats (Lvl 1)</h3><div class="statgrid">`+
+    rows.map(([k,v,pl])=>`<div class="stat"><div class="k">${k}</div>
+      <div class="v">${v}${pl?` <span class="pl">+${pl}</span>`:""}</div></div>`).join("")+
+    `</div>
+     <div class="hint"><b>Ability tags</b> (Hard CC, Dash, Shield…) are auto-derived by scanning each ability's text — Riot publishes no official crowd-control field, so treat them as a helpful guide, not gospel.</div>`;
+}
+function closeModal(){
+  document.getElementById("overlay").classList.remove("on");
+  document.getElementById("modal").classList.remove("on");
+  document.body.style.overflow="";
+  // stop any playing video
+  const v=document.querySelector("#video video"); if(v){ v.pause(); v.removeAttribute("src"); v.load(); }
+  CURRENT=null;
+}
+document.getElementById("overlay").addEventListener("click",closeModal);
+
+/* ---- keyboard: P Q W E R switch ability, Esc closes ---- */
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){ closeModal(); return; }
+  if(!CURRENT) return;
+  if(document.activeElement && document.activeElement.id==="search") return;
+  const k=e.key.toUpperCase();
+  if(SLOTS.includes(k)){ e.preventDefault(); selectSlot(k); }
+});
+</script>
+</body>
+</html>
